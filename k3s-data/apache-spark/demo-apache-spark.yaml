@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-apache-spark-nifi
+  namespace: apache-nifi
+  labels:
+    app: demo-apache-spark-nifi
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: demo-apache-spark-nifi
+  template:
+    metadata:
+      labels:
+        app: demo-apache-spark-nifi
+    spec:
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.10
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-apache-spark-nifi
+  namespace: apache-nifi
+spec:
+  selector:
+    app: demo-apache-spark-nifi
+  ports:
+    - port: 80
+      targetPort: 80
