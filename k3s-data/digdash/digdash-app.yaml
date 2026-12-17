@@ -1,3 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: digdash
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/VOTRE-ORG/argocd-apps.git # Remplacez par l'URL de votre dépôt
+    targetRevision: master
+    path:  k3s-data/digdash # Dossier contenant les manifestes de l'application dans le dépôt
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: digdash
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
 apiVersion: v1
 kind: Namespace
 metadata:
