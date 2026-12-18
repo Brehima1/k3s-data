@@ -11,7 +11,7 @@ spec:
       targetRevision: 31.3.0  # version épinglée (helm search repo)
       helm:
         valueFiles:
-          - $monitoring/values/prometheus.yaml
+          - $k3s-data/monitoring/values/prometheus.yaml
     - repoURL: https://github.com/Brehima1/k3s-data.git
       targetRevision: master
       ref: values
