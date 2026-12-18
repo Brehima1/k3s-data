@@ -9,7 +9,7 @@ spec:
   source:
     repoURL: https://github.com/Brehima1/k3s-data.git
     targetRevision: master
-    path: digdash
+    path: k3s-data/digdash
 
   destination:
     server: https://kubernetes.default.svc
