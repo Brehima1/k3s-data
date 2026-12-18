@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://github.com/Brehima1/k3s-data.git
     targetRevision: master
-    path:  k3s-data/digdash # Dossier contenant les manifestes de l'application dans le dépôt
+    path: k3s-data/digdash # Dossier contenant les manifestes de l'application dans le dépôt
   destination:
     server: https://kubernetes.default.svc
     namespace: digdash
