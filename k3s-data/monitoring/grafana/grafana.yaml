@@ -14,7 +14,8 @@ spec:
           - $values/values/grafana.yaml
     - repoURL: https://github.com/Brehima1/k3s-data.git
       targetRevision: master
-      ref: values
+      ref: values        # <-- à AJOUTER
+      # path: values     # <-- à SUPPRIMER
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
