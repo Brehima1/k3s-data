@@ -6,12 +6,12 @@ metadata:
 spec:
   project: default
   sources:
-    - repoURL: https://prometheus-community.github.io/helm-charts
+    - repoURL: https://grafana.github.io/helm-charts
       chart: grafana
-      targetRevision: 14.5.1
+      targetRevision: 10.1.0
       helm:
         valueFiles:
-          - $mmonitoring/values/grafana.yaml
+          - $values/values/grafana.yaml
     - repoURL: https://github.com/Brehima1/k3s-data.git
       targetRevision: master
       ref: values
@@ -19,5 +19,8 @@ spec:
     server: https://kubernetes.default.svc
     namespace: monitoring
   syncPolicy:
-    automated: { prune: true, selfHeal: true }
-    syncOptions: [CreateNamespace=true]
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
