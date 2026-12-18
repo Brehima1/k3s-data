@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://github.com/Brehima1/k3s-data.git
     targetRevision: master
-    path: k3s-data/monitoring/grafana
+    path: values/k3s-data/monitoring/grafana/grafana.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
