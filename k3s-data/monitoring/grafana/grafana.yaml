@@ -11,7 +11,7 @@ spec:
       targetRevision: 14.5.1
       helm:
         valueFiles:
-          - $monitoring/grafana/grafana.yaml
+          - $grafana/grafana/grafana.yaml
     - repoURL: https://github.com/Brehima1/k3s-data.git
       targetRevision: master
       ref: monitoring
