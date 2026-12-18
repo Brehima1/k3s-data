@@ -1,4 +1,23 @@
-apiVersion: v1
-kind: Namespace
+apiVersion: argoproj.io/v1alpha1
+kind: Application
 metadata:
   name: digdash
+  namespace: argocd
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/Brehima1/k3s-data.git
+    targetRevision: master
+    path: digdash
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: digdash
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
