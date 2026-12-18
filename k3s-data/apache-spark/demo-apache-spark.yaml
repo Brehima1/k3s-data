@@ -1,19 +1,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: demo-apache-spark-nifi
-  namespace: apache-nifi
+  name: demo-apache-spark
+  namespace: apache-spark
   labels:
-    app: demo-apache-spark-nifi
+    app: demo-apache-spark
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: demo-apache-spark-nifi
+      app: demo-apache-spark
   template:
     metadata:
       labels:
-        app: demo-apache-spark-nifi
+        app: demo-apache-spark
     spec:
       containers:
         - name: whoami
@@ -31,11 +31,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: demo-apache-spark-nifi
-  namespace: apache-nifi
+  name: demo-apache-spark
+  namespace: apache-spark
 spec:
   selector:
-    app: demo-apache-spark-nifi
+    app: demo-apache-spark
   ports:
     - port: 80
       targetPort: 80
