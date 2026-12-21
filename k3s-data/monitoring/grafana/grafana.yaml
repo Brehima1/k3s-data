@@ -1,20 +1,116 @@
-apiVersion: argoproj.io/v1alpha1
-kind: Application
+apiVersion: v1
+kind: PersistentVolumeClaim
 metadata:
-  name: grafana
+  name: digdash-data
   namespace: monitoring
 spec:
-  project: default
-  source:
-    repoURL: https://github.com/Brehima1/k3s-data.git
-    targetRevision: master
-    path: values/k3s-data/monitoring/grafana/grafana.yaml
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: monitoring
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: digdash-sim-conf
+  namespace: monitoring
+data:
+  default.conf: |
+    server {
+        listen 8080;
+        server_name _;
+
+        location / {
+            root /usr/share/nginx/html;
+            index index.html;
+        }
+
+        location /data/ {
+            alias /opt/digdash/data/;
+            autoindex on;
+        }
+    }
+  index.html: |
+    <!DOCTYPE html>
+    <html lang="fr">
+    <head>
+      <meta charset="UTF-8" />
+      <title>DigDash - Simulation</title>
+    </head>
+    <body>
+      <h1>Simulation DigDash active</h1>
+      <p>Port d'écoute : 8080 | Données persistées : /opt/digdash/data</p>
+      <p>Fichiers dans /opt/digdash/data : <a href="/data/">/data/</a></p>
+    </body>
+    </html>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: digdash
+  namespace: monitoring
+  labels:
+    app: digdash
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: digdash
+  template:
+    metadata:
+      labels:
+        app: digdash
+    spec:
+      containers:
+        - name: digdash
+          image: nginx:alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: TZ
+              value: Europe/Paris
+          volumeMounts:
+            - name: digdash-data
+              mountPath: /opt/digdash/data
+            - name: digdash-sim-conf
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+            - name: digdash-sim-conf
+              mountPath: /usr/share/nginx/html/index.html
+              subPath: index.html
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+      volumes:
+        - name: digdash-data
+          persistentVolumeClaim:
+            claimName: digdash-data
+        - name: digdash-sim-conf
+          configMap:
+            name: digdash-sim-conf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: digdash
+  namespace: monitoring
+  labels:
+    app: digdash
+spec:
+  type: ClusterIP
+  selector:
+    app: digdash
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
