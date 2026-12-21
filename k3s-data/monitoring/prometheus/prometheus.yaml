@@ -1,23 +1,16 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: prometheus
-  namespace: monitoring
+  name: grafana
+  namespace: argocd
 spec:
   project: default
-  sources:
-    - repoURL: https://prometheus-community.github.io/helm-charts
-      chart: prometheus
-      targetRevision: 31.3.0  # version épinglée(helm search repo)
-      helm:
-        valueFiles:
-          - $k3s-data/monitoring/prometheus/prometheus.yaml
-    - repoURL: https://github.com/Brehima1/k3s-data.git
-      targetRevision: master
-      ref: values
+  source:
+    repoURL: https://github.com/Brehima1/k3s-data.git
+    targetRevision: master
+    path: k3s-data/monitoring/prometheus
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
   syncPolicy:
     automated: { prune: true, selfHeal: true }
-    syncOptions: [CreateNamespace=true]
