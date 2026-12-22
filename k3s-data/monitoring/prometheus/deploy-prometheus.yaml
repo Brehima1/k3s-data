@@ -28,38 +28,68 @@ spec:
       labels:
         app: prometheus
     spec:
+      securityContext:
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        fsGroupChangePolicy: OnRootMismatch
+
       containers:
         - name: prometheus
           image: prom/prometheus:v3.9.1
+          imagePullPolicy: IfNotPresent
+
           args:
             - --config.file=/etc/prometheus/prometheus.yml
             - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=7d
             - --web.enable-lifecycle
+
           ports:
-            - containerPort: 9090
+            - name: web
+              containerPort: 9090
+              protocol: TCP
+
           resources:
             requests:
               cpu: 200m
               memory: 512Mi
             limits:
+              cpu: "1"
               memory: 1Gi
+
+          startupProbe:
+            httpGet:
+              path: /-/ready
+              port: web
+            failureThreshold: 30
+            periodSeconds: 10
+
           readinessProbe:
             httpGet:
               path: /-/ready
-              port: 9090
+              port: web
+            periodSeconds: 10
+
           livenessProbe:
             httpGet:
               path: /-/healthy
-              port: 9090
+              port: web
+            periodSeconds: 20
+
           volumeMounts:
             - name: data
               mountPath: /prometheus
+
             - name: config
               mountPath: /etc/prometheus
+              readOnly: true
+
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: prometheus-data
+
         - name: config
           configMap:
             name: prometheus-config
@@ -74,6 +104,8 @@ spec:
   selector:
     app: prometheus
   ports:
-    - port: 9090
-      targetPort: 9090
+    - name: web
+      port: 9090
+      targetPort: web
       nodePort: 30900
+      protocol: TCP
