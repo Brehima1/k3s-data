@@ -4,20 +4,6 @@ metadata:
   name: monitoring
 ---
 apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: prometheus-config
-  namespace: monitoring
-data:
-  prometheus.yml: |
-    global:
-      scrape_interval: 15s
-    scrape_configs:
-      - job_name: prometheus
-        static_configs:
-          - targets: ["localhost:9090"]
----
-apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: prometheus-data
@@ -26,12 +12,12 @@ spec:
   accessModes: ["ReadWriteOnce"]
   resources:
     requests:
-      storage: 5Gi
+      storage: 2Gi
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: prometheus
+  name: prometheus-server
   namespace: monitoring
 spec:
   replicas: 1
@@ -43,17 +29,12 @@ spec:
     metadata:
       labels: { app: prometheus }
     spec:
-      securityContext:
-        runAsUser: 65534
-        runAsGroup: 65534
-        fsGroup: 65534
       containers:
         - name: prometheus
-          image: prom/prometheus:v3.16.0
+          image: prom/prometheus:latest
           args:
-            - --config.file=/etc/prometheus/prometheus.yml
-            - --storage.tsdb.path=/prometheus
-            - --storage.tsdb.retention.time=7d
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--storage.tsdb.path=/prometheus"
           ports:
             - containerPort: 9090
           resources:
@@ -62,14 +43,9 @@ spec:
           readinessProbe:
             httpGet: { path: /-/ready, port: 9090 }
           volumeMounts:
-            - name: config
-              mountPath: /etc/prometheus
             - name: data
               mountPath: /prometheus
       volumes:
-        - name: config
-          configMap:
-            name: prometheus-config
         - name: data
           persistentVolumeClaim:
             claimName: prometheus-data
@@ -77,7 +53,7 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: prometheus
+  name: prometheus-service
   namespace: monitoring
 spec:
   type: NodePort
