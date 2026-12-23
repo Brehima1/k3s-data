@@ -1,41 +1,95 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nifi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nifi-data
+  namespace: nifi
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: demo-apache-nifi
-  namespace: apache-nifi
-  labels:
-    app: demo-apache-nifi
+  name: nifi
+  namespace: nifi
 spec:
-  replicas: 2
+  replicas: 1
+  strategy:
+    type: Recreate
   selector:
-    matchLabels:
-      app: demo-apache-nifi
+    matchLabels: { app: nifi }
   template:
     metadata:
-      labels:
-        app: demo-apache-nifi
+      labels: { app: nifi }
     spec:
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 1000
+      initContainers:
+        - name: init-conf
+          image: apache/nifi:2.11.0
+          command: ["sh", "-c"]
+          args:
+            - '[ -f /data/conf/nifi.properties ] || { mkdir -p /data/conf && cp -r /opt/nifi/nifi-current/conf/. /data/conf/; }'
+          volumeMounts:
+            - { name: data, mountPath: /data }
       containers:
-        - name: whoami
-          image: traefik/whoami:v1.10
+        - name: nifi
+          image: apache/nifi:2.11.0
           ports:
-            - containerPort: 80
+            - containerPort: 8443
+          env:
+            - name: NIFI_WEB_PROXY_HOST
+              value: "localhost:8443"
+            - name: NIFI_JVM_HEAP_INIT
+              value: "1g"
+            - name: NIFI_JVM_HEAP_MAX
+              value: "1g"
+            - name: SINGLE_USER_CREDENTIALS_USERNAME
+              valueFrom:
+                secretKeyRef: { name: nifi-credentials, key: username }
+            - name: SINGLE_USER_CREDENTIALS_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: nifi-credentials, key: password }
           resources:
-            requests:
-              cpu: 10m
-              memory: 16Mi
-            limits:
-              cpu: 100m
-              memory: 32Mi
+            requests: { cpu: 500m, memory: 1536Mi }
+            limits: { memory: 2560Mi }
+          startupProbe:
+            tcpSocket: { port: 8443 }
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket: { port: 8443 }
+          volumeMounts:
+            - { name: data, mountPath: /opt/nifi/nifi-current/conf, subPath: conf }
+            - { name: data, mountPath: /opt/nifi/nifi-current/database_repository, subPath: database }
+            - { name: data, mountPath: /opt/nifi/nifi-current/flowfile_repository, subPath: flowfile }
+            - { name: data, mountPath: /opt/nifi/nifi-current/content_repository, subPath: content }
+            - { name: data, mountPath: /opt/nifi/nifi-current/provenance_repository, subPath: provenance }
+            - { name: data, mountPath: /opt/nifi/nifi-current/state, subPath: state }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: nifi-data
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: demo-apache-nifi
-  namespace: apache-nifi
+  name: nifi
+  namespace: nifi
 spec:
-  selector:
-    app: demo-apache-nifi
+  type: NodePort
+  selector: { app: nifi }
   ports:
-    - port: 80
-      targetPort: 80
+    - port: 8443
+      targetPort: 8443
+      nodePort: 30843
