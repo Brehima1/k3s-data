@@ -1,41 +1,38 @@
 apiVersion: apps/v1
 kind: Deployment
-metadata:
-  name: demo-apache-spark
-  namespace: sparkapache
-  labels:
-    app: demo-apache-spark
+metadata: {name: spark-master}
 spec:
-  replicas: 2
-  selector:
-    matchLabels:
-      app: demo-apache-spark
+  selector: {matchLabels: {app: spark-master}}
   template:
-    metadata:
-      labels:
-        app: demo-apache-spark
+    metadata: {labels: {app: spark-master}}
     spec:
+      enableServiceLinks: false
       containers:
-        - name: whoami
-          image: traefik/whoami:v1.10
-          ports:
-            - containerPort: 80
-          resources:
-            requests:
-              cpu: 10m
-              memory: 16Mi
-            limits:
-              cpu: 100m
-              memory: 32Mi
+        - name: master
+          image: apache/spark:4.1.1
+          command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
 ---
 apiVersion: v1
 kind: Service
-metadata:
-  name: demo-apache-spark
-  namespace: sparkapache
+metadata: {name: spark-master}
 spec:
-  selector:
-    app: demo-apache-spark
+  type: NodePort
+  selector: {app: spark-master}
   ports:
-    - port: 80
-      targetPort: 80
+    - {name: rpc, port: 7077}
+    - {name: ui, port: 8080, nodePort: 30808}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: spark-worker}
+spec:
+  selector: {matchLabels: {app: spark-worker}}
+  template:
+    metadata: {labels: {app: spark-worker}}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: worker
+          image: apache/spark:4.1.1
+          command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker"]
+          args: ["--cores", "1", "--memory", "1g", "--work-dir", "/tmp/spark-work", "spark://spark-master:7077"]
