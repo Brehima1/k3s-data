@@ -1,38 +1,81 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: apachespark
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  namespace: sparkapache
+  name: spark-notebooks
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: spark-master}
+metadata:
+  namespace: sparkapache
+  name: spark-notebook
 spec:
-  selector: {matchLabels: {app: spark-master}}
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: spark-notebook
   template:
-    metadata: {labels: {app: spark-master}}
+    metadata:
+      labels:
+        app: spark-notebook
     spec:
-      enableServiceLinks: false
+      securityContext:
+        fsGroup: 100
       containers:
-        - name: master
-          image: apache/spark:4.1.1
-          command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
+        - name: jupyter
+          image: quay.io/jupyter/pyspark-notebook:spark-4.3.0
+          ports:
+            - name: jupyter
+              containerPort: 8888
+            - name: spark-ui
+              containerPort: 4040
+          env:
+            - name: JUPYTER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: jupyter-token
+                  key: token
+          resources:
+            requests:
+              cpu: 500m
+              memory: 2Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          readinessProbe:
+            tcpSocket:
+              port: jupyter
+          volumeMounts:
+            - name: notebooks
+              mountPath: /home/jovyan/work
+      volumes:
+        - name: notebooks
+          persistentVolumeClaim:
+            claimName: spark-notebooks
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: spark-master}
+metadata:
+  namespace: sparkapache
+  name: spark-notebook
 spec:
-  type: NodePort
-  selector: {app: spark-master}
+  selector:
+    app: spark-notebook
   ports:
-    - {name: rpc, port: 7077}
-    - {name: ui, port: 8080, nodePort: 30808}
----
-apiVersion: apps/v1
-kind: Deployment
-metadata: {name: spark-worker}
-spec:
-  selector: {matchLabels: {app: spark-worker}}
-  template:
-    metadata: {labels: {app: spark-worker}}
-    spec:
-      enableServiceLinks: false
-      containers:
-        - name: worker
-          image: apache/spark:4.1.1
-          command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker"]
-          args: ["--cores", "1", "--memory", "1g", "--work-dir", "/tmp/spark-work", "spark://spark-master:7077"]
+    - name: jupyter
+      port: 8888
+      targetPort: jupyter
+    - name: spark-ui
+      port: 4040
+      targetPort: spark-ui
